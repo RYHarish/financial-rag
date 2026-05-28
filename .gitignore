@@ -24,5 +24,9 @@ vectorstore/
 # Streamlit
 .streamlit/secrets.toml
 
+# Runtime logs & cache
+logs/
+.cache/
+
 # Optional: large eval output (uncomment if you prefer not to track)
 # evaluation_results.csv

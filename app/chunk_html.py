@@ -10,6 +10,7 @@ _ROOT_DIR = _APP_DIR.parent
 if str(_APP_DIR) not in sys.path:
     sys.path.insert(0, str(_APP_DIR))
 
+from chunk_metadata import build_chunk_metadata
 from section_parser import (
     extract_sections_from_html,
     html_to_text,
@@ -22,16 +23,11 @@ PROCESSED_DIR = _ROOT_DIR / "data" / "processed"
 splitter = RecursiveCharacterTextSplitter(
     chunk_size=700,
     chunk_overlap=150,
-    separators=[
-        "\n\n",
-        "\n",
-        ". ",
-        " ",
-        ""
-    ]
+    separators=["\n\n", "\n", ". ", " ", ""],
 )
 
 chunks = []
+global_chunk_id = 0
 
 os.makedirs(PROCESSED_DIR, exist_ok=True)
 
@@ -68,27 +64,32 @@ for file in sorted(os.listdir(DATA_PATH)):
             split_texts = splitter.split_text(section_text)
 
         print(
-            f"{file} | "
-            f"{section_name} | "
-            f"{len(section_text):,} chars | "
+            f"{file} | {section_name} | {len(section_text):,} chars | "
             f"{len(split_texts)} chunks"
         )
 
-        for idx, chunk in enumerate(split_texts):
+        for idx, chunk_text in enumerate(split_texts):
+
+            metadata = build_chunk_metadata(
+                company="Apple",
+                year=year,
+                source=file,
+                section=section_name,
+                chunk_id=idx,
+                paragraph_index=idx,
+                global_chunk_id=global_chunk_id,
+            )
 
             chunks.append({
-                "text": chunk,
-                "metadata": {
-                    "company": "Apple",
-                    "year": year,
-                    "source": file,
-                    "section": section_name,
-                    "chunk_id": idx
-                }
+                "text": chunk_text,
+                "metadata": metadata,
             })
+
+            global_chunk_id += 1
 
 print(f"\nTotal chunks created: {len(chunks)}")
 
 if chunks:
+    print("\nSample metadata:", chunks[0]["metadata"])
     print("\nFirst chunk preview:\n")
-    print(chunks[0]["text"][:1000])
+    print(chunks[0]["text"][:500])

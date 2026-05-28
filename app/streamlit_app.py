@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 
@@ -12,46 +13,38 @@ if str(_APP_DIR) not in sys.path:
 st.set_page_config(
     page_title="Financial RAG Assistant",
     page_icon="📈",
-    layout="wide"
+    layout="wide",
 )
 
 st.title("📈 Financial RAG Assistant")
 
 st.markdown("""
-Ask questions about Apple's 10-K filings
-from 2020–2025.
+Ask questions about Apple's 10-K filings (2020–2025).
+Answers include chunk-level citations with year, section, and source file.
 """)
 
 st.sidebar.header("About")
-
 st.sidebar.markdown("""
-This RAG system includes:
-
-- HTML financial filing ingestion
-- Chunked vector retrieval
-- Query rewriting
-- CrossEncoder reranking
-- Grounded LLM responses
-- Source citations
+**Pipeline features**
+- Unified retrieval (rewrite → hybrid → rerank)
+- Finance-intent boosting
+- Chunk-level citations
+- Retrieval trace & latency metrics
+- Result caching
 """)
 
 st.sidebar.subheader("Example Questions")
-
-example_questions = [
+for q in [
     "What caused revenue growth?",
     "What risks were mentioned?",
-    "Why did profits decline?",
-    "What impacted gross margins?",
-    "Which segment contributed most to growth?"
-]
-
-for q in example_questions:
+    "Which segment contributed most to growth?",
+]:
     st.sidebar.write(f"- {q}")
 
-query = st.text_area(
-    "Enter your financial question:",
-    height=120
-)
+show_trace = st.sidebar.checkbox("Show retrieval trace", value=False)
+show_timings = st.sidebar.checkbox("Show latency breakdown", value=True)
+
+query = st.text_area("Enter your financial question:", height=120)
 
 if st.button("Generate Answer"):
 
@@ -67,29 +60,73 @@ if st.button("Generate Answer"):
 
                 result = ask_question(query)
 
-                st.subheader("Rewritten Query")
-                st.info(result["rewritten_query"])
+                col1, col2 = st.columns(2)
+
+                with col1:
+                    st.subheader("Rewritten Query")
+                    st.info(result.get("rewritten_query") or "—")
+
+                with col2:
+                    st.subheader("Status")
+                    st.write(result.get("status", "unknown"))
+                    intents = result.get("finance_intents") or []
+                    if intents:
+                        st.caption(f"Finance intents: {', '.join(intents)}")
 
                 st.subheader("Answer")
-                st.write(result["answer"])
+                st.write(result.get("answer", ""))
 
-                st.subheader("Retrieved Sources")
+                if show_timings and result.get("timings_ms"):
+                    st.subheader("Latency (ms)")
+                    timings = result["timings_ms"]
+                    tcols = st.columns(5)
+                    labels = [
+                        ("Rewrite", "rewrite_ms"),
+                        ("Retrieval", "retrieval_ms"),
+                        ("Rerank", "rerank_ms"),
+                        ("LLM", "generation_ms"),
+                        ("Total", "total_ms"),
+                    ]
+                    for col, (label, key) in zip(tcols, labels):
+                        col.metric(label, f"{timings.get(key, 0):.0f}")
 
-                sources = result.get("source_metadata") or []
+                st.subheader("Sources & Citations")
 
-                for idx, context in enumerate(result["contexts"]):
+                citations = result.get("citations") or []
 
-                    label = f"Source {idx + 1}"
-
-                    if idx < len(sources):
-                        meta = sources[idx]
-                        label += (
-                            f" — {meta.get('year', '?')} / "
-                            f"{meta.get('section', '?')}"
+                if not citations:
+                    for idx, context in enumerate(result.get("contexts") or []):
+                        with st.expander(f"Source {idx + 1}"):
+                            st.write(context)
+                else:
+                    for cite in citations:
+                        header = (
+                            f"**[SOURCE {cite['source_num']}]** "
+                            f"`{cite.get('citation_id', '')}`"
                         )
+                        sub = (
+                            f"{cite.get('year')} · {cite.get('section')} · "
+                            f"chunk {cite.get('chunk_id')} · ¶{cite.get('paragraph_index')}"
+                        )
+                        scores = []
+                        if cite.get("rerank_score") is not None:
+                            scores.append(f"rerank={cite['rerank_score']:.3f}")
+                        if cite.get("semantic_score") is not None:
+                            scores.append(f"semantic={cite['semantic_score']:.3f}")
+                        if cite.get("bm25_score") is not None:
+                            scores.append(f"bm25={cite['bm25_score']:.3f}")
 
-                    with st.expander(label):
-                        st.write(context)
+                        with st.expander(f"{header} — {sub}"):
+                            st.caption(" | ".join(scores) if scores else cite.get("citation_label"))
+                            st.caption(f"File: {cite.get('source_file')} · {cite.get('doc_structure')}")
+                            st.write(cite.get("text", ""))
+
+                if show_trace and result.get("trace"):
+                    st.subheader("Retrieval trace (debug)")
+                    st.json(result["trace"])
+
+                    with st.expander("Trace JSON (copy)"):
+                        st.code(json.dumps(result["trace"], indent=2), language="json")
 
             except Exception as e:
                 st.error(f"Error: {str(e)}")

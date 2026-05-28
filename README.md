@@ -1,90 +1,103 @@
 # Financial RAG Assistant
 
-A retrieval-augmented generation (RAG) system for answering questions about **Apple SEC 10-K filings** (2020–2025). The pipeline ingests HTML filings, chunks them by financial section, stores embeddings in ChromaDB, and answers questions using hybrid retrieval, cross-encoder reranking, and Azure OpenAI—with guardrails and source citations.
+A retrieval-augmented generation (RAG) system for answering questions about **Apple SEC 10-K filings** (2020–2025). The pipeline ingests HTML filings, chunks them by financial section, stores embeddings in ChromaDB, and answers questions using a **unified retrieval pipeline** (rewrite → hybrid search → rerank → generate) with citations, guardrails, evaluation labels, and observability.
 
 ## Features
 
-- HTML 10-K ingestion with section-aware chunking (Risk Factors, MD&A, Financial Statements)
-- Dense retrieval (`BAAI/bge-large-en-v1.5`) + BM25 hybrid search with section boosting
-- Cross-encoder reranking (`cross-encoder/ms-marco-MiniLM-L-6-v2`)
-- Azure OpenAI query rewriting and grounded answer generation
-- Guardrails for out-of-scope queries and low-confidence retrieval
-- Streamlit web UI with rewritten query, answer, and expandable sources
-- RAGAS evaluation over a fixed question set
+| Capability | Description |
+|--------------|-------------|
+| **Section-aware ingestion** | Item 1A, MD&A, revenue tables, Item 8 via `section_parser.py` |
+| **Unified retrieval pipeline** | Single path in `rag_pipeline.py` for QA, Streamlit, and evaluation |
+| **Chunk-level citations** | `citation_id`, year, section, chunk_id, paragraph, file in context & UI |
+| **Evaluation ground truth** | `evaluation_ground_truth.json` — real reference labels (not self-generated answers) |
+| **Rich chunk metadata** | `paragraph_index`, `doc_structure`, `global_chunk_id` |
+| **Finance-intent boosting** | Query-aware section weighting in `finance_intent.py` |
+| **Retrieval trace** | Top-k scores and previews; enable with sidebar or `RAG_DEBUG=1` |
+| **Latency tracking** | rewrite / retrieval / rerank / LLM timings (ms) |
+| **Streamlit citations panel** | Expandable sources with scores and metadata |
+| **Caching** | Query-embedding cache + retrieval result cache |
+| **Experiment tracking** | Runs logged to `logs/experiments.jsonl` with prompt/model versions |
 
 ## Architecture
 
 ```mermaid
-flowchart LR
-    A[HTML 10-Ks] --> B[chunk_html.py]
-    B --> C[Chunks]
-    C --> D[embed_store_html.py]
-    D --> E[(ChromaDB)]
-    F[Question] --> G[Guardrails]
-    G --> H[Query rewriter]
-    H --> I[Hybrid retriever]
-    I --> J[Reranker]
-    J --> K[Azure OpenAI]
-    K --> L[Answer + sources]
+flowchart TB
+    subgraph ingest [Ingestion]
+        A[HTML 10-Ks] --> B[section_parser]
+        B --> C[chunk_html]
+        C --> D[embed_store_html]
+        D --> E[(ChromaDB)]
+    end
+
+    subgraph pipeline [Unified pipeline - rag_pipeline.py]
+        F[Question] --> G[Guardrails]
+        G --> H[Query rewriter]
+        H --> I[Hybrid retriever + intent boost + cache]
+        I --> J[Guardrails score check]
+        J --> K[Reranker]
+        K --> L[Citations + trace + timings]
+    end
+
+    L --> M[Azure OpenAI - qa_chain]
+    M --> N[Answer + SOURCE citations]
 ```
 
 ## Prerequisites
 
-- **Python 3.11+** (project uses a local `venv`)
-- **Azure OpenAI** deployment with chat completions access
-- **Disk space** for embedding models (~1–2 GB on first run; downloaded automatically)
-- Apple 10-K HTML files under `data/raw/apple/` (included for 2020–2025)
+- **Python 3.11+**
+- **Azure OpenAI** chat deployment
+- Apple 10-K HTML files in `data/raw/apple/` (2020–2025)
+- ~1–2 GB disk for embedding models (first run)
 
 ## Project structure
 
 ```
 financial-rag/
-├── .env                      # Azure credentials (not committed)
+├── .env
 ├── requirements.txt
 ├── evaluation_questions.txt
-├── evaluation_results.csv    # Output from evaluate_rag.py
+├── evaluation_ground_truth.json   # Reference labels for RAGAS
+├── evaluation_results.csv         # Output from evaluate_rag.py
+├── logs/
+│   └── experiments.jsonl          # Prompt/model/timing experiment log
 ├── data/
-│   ├── raw/apple/            # Source HTML filings
-│   └── processed/            # Cleaned full-text extracts
-├── vectorstore/              # ChromaDB persistence (created by indexing)
-├── app/
-│   ├── section_parser.py     # Item 1A / 7 / 7A / 8 boundaries + revenue slice
-│   ├── chunk_html.py         # Parse, section-split, chunk
-│   ├── embed_store_html.py   # Embed chunks into Chroma
-│   ├── hybrid_retriever.py   # Semantic + BM25 retrieval
-│   ├── reranker.py           # Cross-encoder reranking
-│   ├── query_rewriter.py     # Azure query rewriting
-│   ├── guardrails.py         # Domain and confidence checks
-│   ├── qa_chain.py           # End-to-end Q&A pipeline
-│   ├── streamlit_app.py      # Web UI
-│   └── evaluate_rag.py       # RAGAS evaluation
-└── venv/                     # Virtual environment
+│   ├── raw/apple/
+│   └── processed/
+├── vectorstore/
+└── app/
+    ├── section_parser.py
+    ├── chunk_metadata.py
+    ├── chunk_html.py
+    ├── embed_store_html.py
+    ├── chroma_client.py
+    ├── rag_pipeline.py            # Canonical retrieval flow
+    ├── citations.py
+    ├── finance_intent.py
+    ├── retrieval_cache.py
+    ├── rag_trace.py
+    ├── perf_tracking.py
+    ├── experiments.py
+    ├── ground_truth.py
+    ├── hybrid_retriever.py
+    ├── reranker.py
+    ├── query_rewriter.py
+    ├── guardrails.py
+    ├── qa_chain.py
+    ├── evaluate_rag.py
+    ├── streamlit_app.py
+    └── verify_features.py
 ```
 
 ## Setup
 
-### 1. Clone and enter the project
-
 ```bash
 cd "/path/to/financial-rag"
-```
-
-### 2. Create and activate a virtual environment
-
-```bash
 python3.11 -m venv venv
-source venv/bin/activate   # Windows: venv\Scripts\activate
-```
-
-### 3. Install dependencies
-
-```bash
+source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 4. Configure environment variables
-
-Create a `.env` file in the **project root** (same directory as `requirements.txt`):
+Create `.env` at project root:
 
 ```env
 AZURE_OPENAI_API_KEY=your_api_key
@@ -93,145 +106,123 @@ AZURE_OPENAI_API_VERSION=2024-02-15-preview
 AZURE_OPENAI_DEPLOYMENT=your_chat_deployment_name
 ```
 
-| Variable | Description |
-|----------|-------------|
-| `AZURE_OPENAI_API_KEY` | API key for your Azure OpenAI resource |
-| `AZURE_OPENAI_ENDPOINT` | Azure OpenAI endpoint URL |
-| `AZURE_OPENAI_API_VERSION` | API version (must match your deployment) |
-| `AZURE_OPENAI_DEPLOYMENT` | Name of your chat model deployment |
+Optional:
 
-> **Important:** Always run commands from the **project root**. ChromaDB uses a relative path (`./vectorstore`). Running from `app/` would create or use a different database directory.
+```env
+RAG_DEBUG=1    # Log retrieval trace to console
+```
 
-## Indexing (first-time setup)
+## Indexing
 
-If `vectorstore/` does not exist or you need to rebuild the index:
-
-### Step 1 — Chunk the filings
-
-Parses HTML from `data/raw/apple/` using `app/section_parser.py`, which extracts four section types from cleaned text (avoiding TOC false matches):
-
-| Section | Source |
-|---------|--------|
-| `risk_factors` | Item 1A → Item 7 |
-| `management_discussion` | Item 7 → Item 7A |
-| `revenue` | MD&A segment/product sales tables |
-| `financial_statements` | Item 8 → Item 9 |
-
-Writes cleaned full text to `data/processed/` and builds in-memory chunks.
+Rebuild after changing `section_parser.py` or `chunk_html.py`:
 
 ```bash
 python app/chunk_html.py
-python app/test_section_parser.py   # optional: verify section sizes per year
+python app/embed_store_html.py   # deletes & rebuilds Chroma collection
 ```
 
-### Step 2 — Embed and store in ChromaDB
+Chunk metadata stored per document:
 
-Embeds chunks with `BAAI/bge-large-en-v1.5` and stores them in collection `apple_financial_reports`.
+| Field | Example |
+|-------|---------|
+| `year` | `2024` |
+| `section` | `revenue` |
+| `chunk_id` | `0` |
+| `paragraph_index` | `0` |
+| `doc_structure` | `item_7_mda_revenue_tables` |
+| `global_chunk_id` | `42` |
+| `citation_id` | `2024_revenue_0` |
+
+## Run
+
+### Verify features (no Azure)
 
 ```bash
-python app/embed_store_html.py
+python app/verify_features.py
+python app/test_section_parser.py
 ```
 
-This rebuilds the full index (deletes the old Chroma collection first). Run it after changing `section_parser.py` or `chunk_html.py`.
-
-On first run, embedding models are downloaded from Hugging Face; this can take several minutes.
-
-After indexing, you should see `vectorstore/chroma.sqlite3` at the project root.
-
-## Run instructions
-
-### Streamlit UI (recommended)
-
-Run from the **project root** (uses `.streamlit/config.toml` to avoid a known PyTorch file-watcher issue):
+### Streamlit UI
 
 ```bash
 streamlit run app/streamlit_app.py
 ```
 
-Open the URL shown in the terminal (typically http://localhost:8501). Enter a financial question and click **Generate Answer**.
+- **Answer** with `[SOURCE N]` citations
+- **Sources & Citations** — expandable panel with citation ID, year, section, chunk, scores
+- **Latency** — rewrite / retrieval / rerank / LLM / total (ms)
+- **Retrieval trace** — optional debug JSON (sidebar checkbox or `RAG_DEBUG=1`)
 
-The first question may take a minute while embedding and reranker models load.
-
-Example questions:
-
-- What caused revenue growth?
-- What risks were mentioned?
-- Why did profits decline?
-- What impacted gross margins?
-- Which segment contributed most to growth?
-
-### Interactive CLI
+### CLI Q&A
 
 ```bash
 python app/qa_chain.py
 ```
 
-Type a question at the `Ask:` prompt. Enter `exit` or `quit` to stop.
-
-### Smoke tests
-
-Run individual component tests from the project root:
-
-```bash
-python app/test_hybrid.py
-python app/test_reranker.py
-python app/test_rewriter.py
-python app/test_qa.py
-```
-
 ### RAGAS evaluation
 
-Runs the full pipeline on `evaluation_questions.txt` and writes metrics to `evaluation_results.csv`:
+Uses `ask_question()` (same pipeline as UI) and **`evaluation_ground_truth.json`** for labels:
 
 ```bash
 python app/evaluate_rag.py
 ```
 
-This calls Azure OpenAI for each question and may take several minutes. Requires a valid `.env` and an indexed `vectorstore/`.
+Outputs `evaluation_results.csv`. Edit `evaluation_ground_truth.json` to refine reference answers.
 
-## How a question is answered
+## Unified retrieval pipeline
 
-1. **Guardrails** — Rejects non-financial queries; checks that top retrieval score meets a minimum threshold.
-2. **Query rewriting** — Azure OpenAI rewrites the question for better retrieval.
-3. **Hybrid retrieval** — Combines Chroma semantic search (top 50) with BM25, weighted 80/20, with optional section boosts.
-4. **Reranking** — Cross-encoder selects the top 4 chunks.
-5. **Generation** — Azure OpenAI answers using only retrieved context, with `[SOURCE X]` citations.
+All consumers call `rag_pipeline.run_retrieval_pipeline()`:
 
-## Models used
+1. Financial-domain guardrail  
+2. Query rewrite (Azure)  
+3. Hybrid retrieval — semantic + BM25 + section + **finance-intent** boosts  
+4. Retrieval **cache** (optional, on by default)  
+5. Context score guardrail  
+6. Cross-encoder rerank (top 4)  
+7. Citation enrichment + optional **trace** + **timings**
+
+Generation (`qa_chain.ask_question`) adds step 8: grounded LLM answer with `[SOURCE N]` cites.
+
+## Citations
+
+Each retrieved chunk gets:
+
+- **Citation ID**: `{year}_{section}_{chunk_id}` (e.g. `2024_revenue_0`)
+- **Label**: `2024 | Item 7 — MD&A (Revenue / Segments) | chunk 0 | ¶0 | 2024_10k.html`
+
+The LLM sees full headers in context; Streamlit shows the same in expanders.
+
+## Experiment tracking
+
+Every `ask_question()` logs to `logs/experiments.jsonl`:
+
+- `prompt_version`, `pipeline_version`, `retrieval_version`
+- `model_version` (Azure deployment name)
+- query, status, citation IDs, `timings_ms`
+
+Compare runs after changing prompts or models in `experiments.py`.
+
+## Models
 
 | Component | Model |
 |-----------|--------|
 | Embeddings | `BAAI/bge-large-en-v1.5` |
 | Reranker | `cross-encoder/ms-marco-MiniLM-L-6-v2` |
-| LLM | Azure OpenAI (deployment from `.env`) |
+| LLM | Azure OpenAI (`AZURE_OPENAI_DEPLOYMENT`) |
+| RAGAS eval embeddings | `all-MiniLM-L6-v2` |
 
 ## Troubleshooting
 
-| Issue | Likely cause | Fix |
-|-------|----------------|-----|
-| `Collection apple_financial_reports does not exist` | Index not built | Run `chunk_html.py` then `embed_store_html.py` from project root |
-| Empty or wrong answers | Wrong working directory | `cd` to project root before running any command |
-| Azure authentication errors | Invalid or missing `.env` | Verify all four `AZURE_*` variables |
-| Slow first query | Model download / load | Wait for embedding and reranker models to load; subsequent queries are faster |
-| `torch.classes` / `__path__._path` in Streamlit logs | Streamlit file watcher + PyTorch | Run from project root; `.streamlit/config.toml` sets `fileWatcherType = "none"` |
-| `capture() takes 1 positional argument` (Chroma telemetry) | Harmless telemetry bug | Disabled via env vars in `hybrid_retriever.py`; safe to ignore if app still works |
-| Wrong segment answer (e.g. Japan vs Americas) | Stale index or % vs $ confusion | Re-run `embed_store_html.py`; revenue chunks include a structured segment summary |
-| Garbled source text (`178,3537178`) | Old/corrupt chunks in vectorstore | Re-run `embed_store_html.py` to rebuild the collection |
-| `Query is out of financial domain scope` | Guardrail keyword check | Rephrase using financial terms (revenue, risk, margin, 10-K, etc.) |
-
-## Data sources
-
-Place Apple 10-K HTML files in `data/raw/apple/` using the naming pattern:
-
-```
-2020_10k.html
-2021_10k.html
-...
-2025_10k.html
-```
-
-The year is parsed from the filename prefix.
+| Issue | Fix |
+|-------|-----|
+| `Collection does not exist` | Run `chunk_html.py` then `embed_store_html.py` |
+| `capture() takes 1 positional argument` | `pip install 'posthog>=2.4.0,<6.0.0'` |
+| Wrong segment answer | Re-index; check structured segment summary in revenue chunks |
+| Garbled sources | Re-run `embed_store_html.py` |
+| No ground-truth in eval | Ensure question text matches `evaluation_ground_truth.json` exactly |
+| Stale cache after re-index | Restart Python or call `retrieval_cache.clear_retrieval_cache()` |
+| Streamlit `torch.classes` error | Run from project root; `.streamlit/config.toml` sets `fileWatcherType = "none"` |
 
 ## License
 
-Educational / course project. SEC filings are public documents; ensure compliance with your use case and provider terms of service.
+Educational / course project. SEC filings are public; comply with your use case and provider terms.

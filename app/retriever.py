@@ -1,16 +1,14 @@
-import os
-import chromadb
-from chromadb.config import Settings
+from pathlib import Path
+
+from chroma_client import create_persistent_client
 from sentence_transformers import SentenceTransformer
 
-os.environ["ANONYMIZED_TELEMETRY"] = "False"
+_ROOT_DIR = Path(__file__).resolve().parent.parent
+VECTORSTORE_PATH = str(_ROOT_DIR / "vectorstore")
 
 model = SentenceTransformer("BAAI/bge-large-en-v1.5")
 
-client = chromadb.PersistentClient(
-    path="./vectorstore",
-    settings=Settings(anonymized_telemetry=False)
-)
+client = create_persistent_client(VECTORSTORE_PATH)
 
 collection = client.get_collection("apple_financial_reports")
 

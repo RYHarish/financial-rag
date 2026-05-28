@@ -2,8 +2,6 @@ import os
 import sys
 from pathlib import Path
 
-import chromadb
-from chromadb.config import Settings
 from sentence_transformers import SentenceTransformer
 
 _APP_DIR = Path(__file__).resolve().parent
@@ -12,8 +10,8 @@ _ROOT_DIR = _APP_DIR.parent
 if str(_APP_DIR) not in sys.path:
     sys.path.insert(0, str(_APP_DIR))
 
-os.environ["ANONYMIZED_TELEMETRY"] = "False"
-os.environ["CHROMA_TELEMETRY"] = "False"
+from chroma_client import create_persistent_client  # noqa: E402
+import chromadb  # noqa: E402
 
 VECTORSTORE_PATH = str(_ROOT_DIR / "vectorstore")
 COLLECTION_NAME = "apple_financial_reports"
@@ -32,10 +30,7 @@ model = SentenceTransformer("BAAI/bge-large-en-v1.5")
 
 print("Embedding model loaded.")
 
-client = chromadb.PersistentClient(
-    path=VECTORSTORE_PATH,
-    settings=Settings(anonymized_telemetry=False),
-)
+client = create_persistent_client(VECTORSTORE_PATH)
 
 try:
     client.delete_collection(COLLECTION_NAME)
@@ -66,7 +61,8 @@ for i in range(0, len(chunks), BATCH_SIZE):
         section = metadata.get("section", "general")
         chunk_id = metadata.get("chunk_id", idx)
 
-        ids.append(f"{year}_{section}_{chunk_id}")
+        global_id = metadata.get("global_chunk_id", chunk_id)
+        ids.append(f"{year}_{section}_{chunk_id}_g{global_id}")
 
     embeddings = model.encode(texts, show_progress_bar=False).tolist()
 

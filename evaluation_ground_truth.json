@@ -1,0 +1,82 @@
+[
+  {
+    "question": "What caused revenue growth?",
+    "ground_truth": "Revenue growth was driven by higher net sales across products and services, including iPhone, Services, and other categories, as discussed in MD&A segment and product performance sections and fiscal year highlights."
+  },
+  {
+    "question": "Why did profits decline?",
+    "ground_truth": "Profit declines are discussed in MD&A and risk factors, including factors such as costs, foreign exchange, product mix, macroeconomic conditions, and demand changes affecting margins and net income."
+  },
+  {
+    "question": "What risks were highlighted in the filings?",
+    "ground_truth": "Risk Factors (Item 1A) highlight operational, financial, regulatory, supply chain, competitive, geopolitical, and macroeconomic risks that could materially affect results."
+  },
+  {
+    "question": "How did services revenue perform?",
+    "ground_truth": "Services net sales performance is reported in MD&A product/category tables, with year-over-year changes and drivers such as App Store, cloud, and other service offerings."
+  },
+  {
+    "question": "What impacted gross margins?",
+    "ground_truth": "Gross margins were affected by product and services mix, costs, tariffs, foreign exchange, and segment/category performance as described in MD&A gross margin discussion."
+  },
+  {
+    "question": "Which segment contributed most to growth?",
+    "ground_truth": "Geographic segment tables in MD&A show net sales and YoY changes by region; the largest dollar contribution to growth is typically Americas, while highest percentage growth may differ by year."
+  },
+  {
+    "question": "What supply chain risks were mentioned?",
+    "ground_truth": "Item 1A Risk Factors discuss supply chain concentration, manufacturing dependencies, disruptions, component shortages, and logistics risks."
+  },
+  {
+    "question": "How did foreign exchange affect performance?",
+    "ground_truth": "MD&A and Risk Factors describe FX impacts on net sales, costs, and margins when non-USD currencies move relative to the US dollar."
+  },
+  {
+    "question": "What assumptions were made in forward-looking guidance?",
+    "ground_truth": "Forward-looking statements and cautionary language in Risk Factors and MD&A note assumptions about demand, macro conditions, costs, and execution that may differ from actual results."
+  },
+  {
+    "question": "How did operating expenses change?",
+    "ground_truth": "MD&A discusses operating expenses including R&D and SG&A with year-over-year changes and drivers."
+  },
+  {
+    "question": "What risks were associated with manufacturing?",
+    "ground_truth": "Risk Factors cover manufacturing concentration, single-source suppliers, capacity constraints, and disruption risks."
+  },
+  {
+    "question": "What trends were reported in iPhone sales?",
+    "ground_truth": "MD&A product performance sections report iPhone net sales trends, drivers such as model mix, and year-over-year changes."
+  },
+  {
+    "question": "How did Mac revenue change over the years?",
+    "ground_truth": "MD&A category tables show Mac net sales across fiscal years with YoY percentage and dollar changes."
+  },
+  {
+    "question": "What was discussed about shareholder returns?",
+    "ground_truth": "MD&A and related disclosures discuss share repurchases, dividends, and capital return programs."
+  },
+  {
+    "question": "What factors affected net income?",
+    "ground_truth": "Net income was affected by revenue, gross margin, operating expenses, tax, FX, and other items described in MD&A and financial statements."
+  },
+  {
+    "question": "How did Apple describe competitive risks?",
+    "ground_truth": "Item 1A describes intense competition, rapid innovation, pricing pressure, and competitors across markets."
+  },
+  {
+    "question": "What were the major business uncertainties?",
+    "ground_truth": "Risk Factors and MD&A outline uncertainties including demand, regulation, supply chain, macroeconomics, and geopolitical conditions."
+  },
+  {
+    "question": "How did Apple discuss inflation impacts?",
+    "ground_truth": "Risk Factors and MD&A reference inflation and macroeconomic pressures affecting costs, pricing, and consumer demand."
+  },
+  {
+    "question": "What operational risks were mentioned?",
+    "ground_truth": "Item 1A includes operational risks such as execution, systems, cybersecurity, talent, and business continuity."
+  },
+  {
+    "question": "How did Apple discuss international market risks?",
+    "ground_truth": "Risk Factors discuss international operations, regulatory differences, trade policy, geopolitical events, and regional economic conditions."
+  }
+]

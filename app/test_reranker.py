@@ -1,9 +1,8 @@
-from hybrid_retriever import hybrid_retrieve
-from reranker import rerank
+from rag_pipeline import run_retrieval_pipeline
 
-results = hybrid_retrieve("Why did Apple's profit increase?", top_k=8)
-
-reranked = rerank("Why did Apple's profit increase?", results, top_k=4)
+query = "Why did Apple's profit increase?"
+result = run_retrieval_pipeline(query)
+reranked = result.reranked_docs
 
 for r in reranked:
     print(r["rerank_score"], r["metadata"])
