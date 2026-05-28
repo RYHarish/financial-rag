@@ -42,6 +42,8 @@ flowchart TB
     M --> N[Answer + SOURCE citations]
 ```
 
+**For more details on design choices, trade-offs, and limitations, please see the [Architecture Note](architecture_note.md).**
+
 ## Prerequisites
 
 - **Python 3.11+**
@@ -58,6 +60,8 @@ financial-rag/
 ├── evaluation_questions.txt
 ├── evaluation_ground_truth.json   # Reference labels for RAGAS
 ├── evaluation_results.csv         # Output from evaluate_rag.py
+├── evaluation_report.md           # RAGAS metrics summary & test questions
+├── architecture_note.md           # Design choices, trade-offs, limitations
 ├── logs/
 │   └── experiments.jsonl          # Prompt/model/timing experiment log
 ├── data/
@@ -168,6 +172,8 @@ python app/evaluate_rag.py
 ```
 
 Outputs `evaluation_results.csv`. Edit `evaluation_ground_truth.json` to refine reference answers.
+
+**For a summary of the latest evaluation metrics (Faithfulness, Answer Relevancy, Context Precision, Context Recall) and the list of 20 test questions, please refer to the [Evaluation Report](evaluation_report.md).**
 
 ## Unified retrieval pipeline
 
