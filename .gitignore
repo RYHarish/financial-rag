@@ -1,0 +1,28 @@
+# Secrets
+.env
+.env.*
+app/text.txt
+# Python
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+evaluation_results.csv
+evaluation_questions.txt
+
+# RAG artifacts (large; rebuild locally)
+vectorstore/
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Optional: large eval output (uncomment if you prefer not to track)
+# evaluation_results.csv

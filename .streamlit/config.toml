@@ -1,0 +1,6 @@
+# Avoid Streamlit introspecting torch.classes (PyTorch + file watcher bug)
+[server]
+fileWatcherType = "none"
+
+[browser]
+gatherUsageStats = false
